@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>NFS-e de serviço prestado para o Domínio</title>
+<style>
+  :root { --azul:#06378d; --marinho:#00081b; --claro:#55acee; --cinza:#5a5a5a; --fundo:#f4f6f7; --ok:#1d7a3a; --alerta:#9a5b00; --erro:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Roboto, "Segoe UI", Arial, sans-serif; color: var(--marinho); background: var(--fundo); font-size: 14px; line-height: 1.45; }
+  header { background: var(--marinho); color: #fff; padding: 14px 24px; }
+  header h1 { margin: 0; font-family: Montserrat, "Segoe UI", Arial, sans-serif; font-size: 19px; font-weight: 600; }
+  header p { margin: 4px 0 0; color: #c9d6ea; font-size: 13px; max-width: 1000px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 18px 24px 48px; }
+  section { background: #fff; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  h2 { font-family: Montserrat, "Segoe UI", Arial, sans-serif; font-size: 16px; margin: 0 0 10px; color: var(--azul); }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  .zona { border: 2px dashed #9fb3d1; border-radius: 8px; padding: 22px; text-align: center; color: var(--cinza); }
+  .zona.ativa { background: #eaf2fd; border-color: var(--azul); }
+  button { background: var(--azul); color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; font-size: 14px; cursor: pointer; margin: 2px 4px; }
+  button.sec { background: #e6ebf2; color: var(--marinho); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-bottom: 6px; }
+  th, td { border-bottom: 1px solid #e3e7ec; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: #f0f3f7; font-weight: 600; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+  .tag.ok { background: #e3f4e8; color: var(--ok); }
+  .tag.alerta { background: #fdf0dc; color: var(--alerta); }
+  .tag.erro { background: #fde4e4; color: var(--erro); }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .card { flex: 1 1 140px; background: var(--fundo); border-radius: 8px; padding: 10px 12px; }
+  .card b { display: block; font-size: 20px; color: var(--azul); }
+  .card.erro b { color: var(--erro); }
+  details summary { cursor: pointer; font-weight: 600; color: var(--azul); }
+  .grade input { width: 72px; }
+  label { display: inline-block; margin: 4px 14px 4px 0; }
+  input[type=text], select { padding: 4px 6px; border: 1px solid #c5cdd8; border-radius: 4px; font-size: 13px; }
+  textarea { width: 100%; min-height: 76px; font-family: inherit; font-size: 13px; }
+  .muted { color: var(--cinza); font-size: 12.5px; }
+  .confere { background: #eef7f0; border-left: 4px solid var(--ok); padding: 8px 12px; margin: 8px 0; }
+  .naoconfere { background: #fdeeee; border-left: 4px solid var(--erro); padding: 8px 12px; margin: 8px 0; }
+  .aviso { background: #fff7e6; border-left: 4px solid #e0a100; padding: 8px 12px; margin: 8px 0; }
+  ol li { margin-bottom: 4px; }
+  .oculto { display: none; }
+  .colunas { display: flex; gap: 18px; flex-wrap: wrap; }
+  .colunas > div { flex: 1 1 280px; }
+  code { background: #f0f3f7; padding: 0 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NFS-e de serviço prestado → arquivo de importação do Domínio</h1>
+  <p>Lê os XML do padrão nacional, separa a nota pela descrição (auxílio diagnóstico × demais serviços), escolhe o acumulador pela retenção e gera o TXT do leiaute "Domínio Sistemas com Separador". Os arquivos são lidos neste computador e não são enviados a lugar nenhum. <span id="versao"></span></p>
+</header>
+<main>
+  <section>
+    <h2>1. Escolha os XML das notas emitidas</h2>
+    <div id="zona" class="zona">
+      Arraste aqui os arquivos XML das NFS-e (ou use os botões)
+      <div style="margin-top:10px">
+        <button id="btArquivos" type="button">Escolher arquivos</button>
+        <button id="btPasta" type="button" class="sec">Escolher uma pasta</button>
+      </div>
+      <input id="inArquivos" type="file" accept=".xml,text/xml" multiple hidden>
+      <input id="inPasta" type="file" webkitdirectory multiple hidden>
+      <p class="muted">Inclua os eventos de cancelamento do mês junto com as notas. O XML da nota não mostra que ela foi cancelada: sem o evento, a nota cancelada entra no arquivo como regular. O que não for NFS-e do padrão nacional é ignorado e aparece na lista.</p>
+    </div>
+  </section>
+
+  <section id="secResultado" class="oculto">
+    <h2>2. Confira e baixe o arquivo</h2>
+    <div id="resultado"></div>
+  </section>
+
+  <section>
+    <h2>3. Como importar no Domínio</h2>
+    <ol>
+      <li>No Domínio Escrita Fiscal, deixe ativa a empresa do arquivo. O CNPJ do arquivo é o da empresa que emitiu as notas.</li>
+      <li>Menu <b>Utilitários &gt; Importação &gt; Importação Padrão &gt; Leiaute Domínio Sistemas com Separador</b>.</li>
+      <li>Em <b>Arquivo</b>, escolha o TXT baixado nesta página.</li>
+      <li><b>Cadastros:</b> marque <b>Importar somente registros inexistentes</b>. Não use "Sobrescrever": o arquivo traz só o básico do cliente e apagaria o resto do cadastro, como a conta contábil.</li>
+      <li><b>Movimentos:</b> marque <b>Importar somente registros inexistentes</b>, para não duplicar nota já lançada.</li>
+      <li><b>Clientes e fornecedores, Identificação:</b> <b>Inscrição federal</b>.</li>
+      <li><b>Produtos para notas segmentadas</b> e <b>Lançamento padrão</b>: deixe como está. O arquivo não traz itens nem histórico.</li>
+      <li><b>Opção:</b> marque "Gravar as notas importadas na ordem do número do documento e sem intervalo no código sequencial". Ela só organiza o código interno; o número da nota não muda.</li>
+      <li>Clique em <b>Importar</b>. No resumo, a guia <b>Erros</b> tem de ficar vazia. Leia as <b>Advertências</b> antes de gravar.</li>
+      <li>Confira algumas notas em <b>Movimentos &gt; Serviços</b>: acumulador, segmento, CFPS e a grade de impostos.</li>
+    </ol>
+    <div class="aviso"><b>Uma rota só por empresa.</b> Se as NFS-e desta empresa também entram pelo Docs Fiscais ou pela importação de XML do próprio Domínio, a nota entra duas vezes: inteira por lá e segmentada por aqui. O Domínio confere duplicidade pelo número e pela série, não pela chave.</div>
+    <p class="muted">Fontes: leiaute dos registros 0000, 0010, 3000 e 3020 no artigo 672 da Central de Soluções; leitura das retenções do XML igual à da importação nativa do Domínio (artigos 4172 e 10103); nota segmentada no artigo 76.</p>
+  </section>
+
+  <section>
+    <details id="detConfig">
+      <summary>Configuração (códigos do Domínio, palavras da descrição e acumuladores)</summary>
+      <p class="muted">A configuração fica guardada neste navegador. Mudou algo? O resultado é refeito na hora.</p>
+      <div id="config"></div>
+    </details>
+  </section>
+</main>
+
+<script>
+// <nucleo>
+// Núcleo: lê NFS-e do padrão nacional e monta o TXT do leiaute "Domínio Sistemas com Separador".
+// Não usa nada do navegador: o mesmo código roda no teste (node testar.js).
+var NUCLEO = (function () {
+  'use strict';
+
+  var VERSAO = '1.1 de 04/12/2026';
+
+  // Combinações de retenção, na ordem da grade de acumuladores.
+  var COMBOS = ['nenhuma', 'ISS', 'IRRF', 'CRF', 'ISS+IRRF', 'ISS+CRF', 'IRRF+CRF', 'ISS+IRRF+CRF'];
+
+  // Valores de partida. A colaboradora ajusta na tela (fica guardado no navegador).
+  // Conferidos em 04/12/2026 contra o histórico lançado no Domínio (leitura do banco, só consulta):
+  // série em branco, fato gerador "E" no CRF e no IRRF, município em branco, e os acumuladores de "só CRF"
+  // e "ISS + CRF", que a analista usa e não estavam na lista de partida.
+  var PADRAO = {
+    especie: '31',
+    serie: '',
+    impostos: { iss: '3', issRetido: '18', irrf: '16', crf: '25' },
+    cfps: { mesmoMunicipio: '9101', outroMunicipio: '9102', outraUF: '9103' },
+    fatoGeradorCRF: 'E',
+    fatoGeradorIRRF: 'E',
+    incluirChave: true,
+    incluirMunicipio: false,
+    incluirClientes: true,
+    // A ordem importa: a primeira classe que casar ganha (a mais específica vem primeiro).
+    // "AUXILIO" sozinho pega o 8% mesmo com "diagnóstico" escrito errado (no histórico: DIAGNOSTISCOS,
+    // DIGANOSTICO, DAGNOSTICO); em 2026, toda ocorrência de AUXILIO nas notas da empresa era de diagnóstico.
+    classes: [
+      { id: '8', nome: 'Auxílio diagnóstico (presunção de 8%)', palavras: ['AUXILIO', 'AUX DIAG', 'AUX DE DIAG'] },
+      { id: '32', nome: 'Exames, consultas, honorários e despesas (presunção de 32%)', palavras: ['EXAME', 'CONSULTA', 'HONORARIO', 'DESPESA'] }
+    ],
+    acumuladores: {
+      '32': { 'ISS+IRRF+CRF': '9005', 'IRRF+CRF': '9008', 'ISS': '9002', 'nenhuma': '9000', 'CRF': '9006', 'ISS+CRF': '9007' },
+      '8': { 'ISS+IRRF+CRF': '9009', 'IRRF+CRF': '9011', 'ISS': '9012', 'nenhuma': '9010', 'CRF': '9016', 'ISS+CRF': '9015' }
+    }
+  };
+
+  var UF_IBGE = { '11': 'RO', '12': 'AC', '13': 'AM', '14': 'RR', '15': 'PA', '16': 'AP', '17': 'TO', '21': 'MA', '22': 'PI', '23': 'CE', '24': 'RN', '25': 'PB', '26': 'PE', '27': 'AL', '28': 'SE', '29': 'BA', '31': 'MG', '32': 'ES', '33': 'RJ', '35': 'SP', '41': 'PR', '42': 'SC', '43': 'RS', '50': 'MS', '51': 'MT', '52': 'GO', '53': 'DF' };
+
+  // Eventos da NFS-e nacional que cancelam a nota, quando o evento não traz a descrição (xDesc).
+  var EVENTOS_CANCELAMENTO = ['e101101', 'e105102'];
+
+  // ---------------------------------------------------------------- utilidades
+  function copia(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function mesclar(base, extra) {
+    var r = copia(base);
+    (function junta(a, b) {
+      Object.keys(b || {}).forEach(function (k) {
+        var vb = b[k], va = a[k];
+        if (vb && typeof vb === 'object' && !Array.isArray(vb) && va && typeof va === 'object' && !Array.isArray(va)) junta(va, vb);
+        else a[k] = copia(vb === undefined ? null : vb);
+      });
+    })(r, extra);
+    return r;
+  }
+
+  // "1500.00" (XML) -> 150000 centavos, sem ponto flutuante.
+  function centavos(t) {
+    t = String(t == null ? '' : t).trim();
+    if (!t) return 0;
+    var m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(t);
+    if (!m) throw new Error('valor inválido no XML: "' + t + '"');
+    var dec = (m[3] || '') + '000';
+    var c = parseInt(m[2], 10) * 100 + parseInt(dec.slice(0, 2), 10) + (parseInt(dec.charAt(2), 10) >= 5 ? 1 : 0);
+    return m[1] ? -c : c;
+  }
+
+  // 150000 -> "1500,00" (formato do TXT: vírgula decimal, sem milhar).
+  function dinheiro(c) {
+    var s = c < 0 ? '-' : '';
+    c = Math.abs(c);
+    return s + Math.floor(c / 100) + ',' + ('0' + (c % 100)).slice(-2);
+  }
+
+  // 150000 -> "R$ 1.500,00" (para a tela).
+  function dinheiroBR(c) {
+    var d = dinheiro(Math.abs(c)).split(',');
+    return (c < 0 ? '-' : '') + 'R$ ' + d[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + d[1];
+  }
+
+  // Percentual com 2 casas: v/b*100, arredondado.
+  function percentual(v, b) {
+    if (!b) return '0,00';
+    return dinheiro(Math.floor((v * 10000 * 2 + b) / (2 * b)));
+  }
+
+  // "2026-11-10T08:30:00-04:00" -> "10/11/2026" (a data como está escrita, sem fuso).
+  function data(dh) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dh || ''));
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+  }
+
+  function mesAno(dh) {
+    var m = /^(\d{4})-(\d{2})/.exec(String(dh || ''));
+    return m ? m[2] + '/' + m[1] : '?';
+  }
+
+  // Texto em maiúsculas, sem acento e só com letras, números e espaço simples.
+  function normaliza(t) {
+    return String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  }
+
+  // Campo do TXT: sem "|", sem quebra, sem acento (o arquivo sai só com ASCII).
+  function limpa(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[|\r\n\t]/g, ' ').replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function corta(v, n) { return limpa(v).slice(0, n); }
+
+  function resumo(s) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length > 70 ? s.slice(0, 67) + '...' : s;
+  }
+
+  function linha(campos) { return '|' + campos.map(limpa).join('|') + '|'; }
+
+  // Rateio em centavos, proporcional aos pesos (maiores restos): a soma bate sempre com o total.
+  // Os centavos que sobram do piso vão para as maiores frações; no empate, para o último segmento.
+  function ratear(total, pesos) {
+    var soma = 0;
+    pesos.forEach(function (p) { soma += p; });
+    if (!total || soma <= 0) return pesos.map(function () { return 0; });
+    var T = BigInt(total), S = BigInt(soma);
+    var out = pesos.map(function (p) { return Number((T * BigInt(p)) / S); });
+    var restos = pesos.map(function (p, k) { return { k: k, r: (T * BigInt(p)) % S }; });
+    restos.sort(function (a, b) { return a.r === b.r ? b.k - a.k : (a.r > b.r ? -1 : 1); });
+    var falta = total - out.reduce(function (a, b) { return a + b; }, 0);
+    for (var i = 0; i < falta; i++) out[restos[i].k] += 1;
+    return out;
+  }
+
+  // ---------------------------------------------------------------- XML
+  // Leitor mínimo de XML bem formado. Guarda só o nome local (sem prefixo de namespace).
+  function lerXml(texto) {
+    var s = String(texto).replace(/^﻿/, '');
+    var raiz = { nome: '#doc', attrs: {}, filhos: [], texto: '' };
+    var pilha = [raiz];
+    var i = 0, n = s.length;
+    function topo() { return pilha[pilha.length - 1]; }
+    while (i < n) {
+      var lt = s.indexOf('<', i);
+      if (lt < 0) { topo().texto += entidades(s.slice(i)); break; }
+      if (lt > i) topo().texto += entidades(s.slice(i, lt));
+      var f;
+      if (s.startsWith('<!--', lt)) {
+        f = s.indexOf('-->', lt + 4); if (f < 0) throw new Error('comentário sem fim');
+        i = f + 3; continue;
+      }
+      if (s.startsWith('<![CDATA[', lt)) {
+        f = s.indexOf(']]>', lt + 9); if (f < 0) throw new Error('CDATA sem fim');
+        topo().texto += s.slice(lt + 9, f); i = f + 3; continue;
+      }
+      if (s.startsWith('<?', lt)) {
+        f = s.indexOf('?>', lt + 2); if (f < 0) throw new Error('instrução sem fim');
+        i = f + 2; continue;
+      }
+      if (s.startsWith('<!', lt)) {
+        f = s.indexOf('>', lt + 2); if (f < 0) throw new Error('declaração sem fim');
+        i = f + 1; continue;
+      }
+      var gt = fimDaTag(s, lt);
+      if (gt < 0) throw new Error('tag sem fim');
+      var corpo = s.slice(lt + 1, gt);
+      if (corpo.charAt(0) === '/') {
+        var fecha = nomeLocal(corpo.slice(1).trim());
+        var aberto = pilha.pop();
+        if (!aberto || aberto.nome !== fecha) throw new Error('fechamento inesperado de <' + fecha + '>');
+        i = gt + 1; continue;
+      }
+      var auto = corpo.charAt(corpo.length - 1) === '/';
+      var conteudo = auto ? corpo.slice(0, -1) : corpo;
+      var m = /^([^\s/>]+)/.exec(conteudo);
+      if (!m) throw new Error('tag inválida');
+      var el = { nome: nomeLocal(m[1]), attrs: atributos(conteudo.slice(m[1].length)), filhos: [], texto: '' };
+      topo().filhos.push(el);
+      if (!auto) pilha.push(el);
+      i = gt + 1;
+    }
+    if (pilha.length !== 1) throw new Error('documento incompleto');
+    return raiz;
+  }
+
+  function fimDaTag(s, ini) {
+    var aspa = null;
+    for (var k = ini + 1; k < s.length; k++) {
+      var c = s.charAt(k);
+      if (aspa) { if (c === aspa) aspa = null; }
+      else if (c === '"' || c === "'") aspa = c;
+      else if (c === '>') return k;
+    }
+    return -1;
+  }
+
+  function atributos(t) {
+    var a = {}, re = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g, m;
+    while ((m = re.exec(t))) a[nomeLocal(m[1])] = entidades(m[3] !== undefined ? m[3] : m[4]);
+    return a;
+  }
+
+  function nomeLocal(q) { var p = q.indexOf(':'); return p >= 0 ? q.slice(p + 1) : q; }
+
+  function entidades(t) {
+    return t.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, function (x, e) {
+      if (e.charAt(0) === '#') {
+        var cp = (e.charAt(1) === 'x' || e.charAt(1) === 'X') ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return String.fromCodePoint(cp);
+      }
+      return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e];
+    });
+  }
+
+  // Primeiro filho que segue o caminho de nomes ("a/b/c").
+  function no(el, caminho) {
+    var atual = el;
+    var partes = caminho.split('/');
+    for (var k = 0; k < partes.length; k++) {
+      if (!atual) return null;
+      var achou = null;
+      for (var j = 0; j < atual.filhos.length; j++) if (atual.filhos[j].nome === partes[k]) { achou = atual.filhos[j]; break; }
+      atual = achou;
+    }
+    return atual;
+  }
+
+  function txt(el, caminho) {
+    var x = caminho ? no(el, caminho) : el;
+    return x ? x.texto.trim() : '';
+  }
+
+  // Primeiro descendente com o nome, em qualquer profundidade.
+  function busca(el, nome) {
+    if (!el) return null;
+    for (var k = 0; k < el.filhos.length; k++) {
+      if (el.filhos[k].nome === nome) return el.filhos[k];
+      var r = busca(el.filhos[k], nome);
+      if (r) return r;
+    }
+    return null;
+  }
+
+  // Todos os descendentes com o nome, sem descer dentro de um que já casou.
+  function todas(el, nome, out) {
+    for (var k = 0; k < el.filhos.length; k++) {
+      if (el.filhos[k].nome === nome) out.push(el.filhos[k]);
+      else todas(el.filhos[k], nome, out);
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- leitura da NFS-e
+  function extrairNota(raiz, arquivo) {
+    var inf = no(raiz, 'infNFSe');
+    if (!inf) throw new Error('NFS-e sem o grupo infNFSe');
+    var dps = no(inf, 'DPS/infDPS');
+    if (!dps) throw new Error('NFS-e sem o grupo DPS');
+    var emit = no(inf, 'emit');
+    var prest = no(dps, 'prest');
+    var toma = no(dps, 'toma');
+    var end = toma ? no(toma, 'end') : null;
+    var endNac = end ? no(end, 'endNac') : null;
+    var tipo = null, doc = '';
+    if (toma) {
+      ['CNPJ', 'CPF', 'CAEPF', 'NIF'].some(function (t) {
+        var v = txt(toma, t);
+        if (v) { tipo = t; doc = v; return true; }
+        return false;
+      });
+      if (!tipo && no(toma, 'cNaoNIF')) tipo = 'NIF';
+    }
+    var vals = no(dps, 'valores');
+    var tribMun = no(vals, 'trib/tribMun');
+    var tribFed = no(vals, 'trib/tribFed');
+    var pc = no(tribFed, 'piscofins');
+    var infVal = no(inf, 'valores');
+    return {
+      arquivo: arquivo,
+      versao: raiz.attrs.versao || '',
+      chave: String(inf.attrs.Id || '').replace(/^NFS/i, ''),
+      numero: txt(inf, 'nNFSe'),
+      cStat: txt(inf, 'cStat'),
+      dhEmi: txt(dps, 'dhEmi'),
+      dCompet: txt(dps, 'dCompet'),
+      cLocPrestacao: txt(dps, 'serv/locPrest/cLocPrestacao'),
+      descricao: txt(dps, 'serv/cServ/xDescServ'),
+      chSubstda: String(txt(dps, 'subst/chSubstda')).replace(/^NFS/i, ''),
+      prestador: {
+        doc: txt(emit, 'CNPJ') || txt(emit, 'CPF') || txt(prest, 'CNPJ') || txt(prest, 'CPF'),
+        nome: txt(emit, 'xNome') || txt(prest, 'xNome'),
+        cMun: txt(emit, 'enderNac/cMun') || txt(dps, 'cLocEmi')
+      },
+      tomador: {
+        tipo: tipo,
+        doc: doc.replace(/[^0-9A-Za-z]/g, '').toUpperCase(),
+        nome: txt(toma, 'xNome'),
+        im: txt(toma, 'IM'),
+        fone: txt(toma, 'fone'),
+        xLgr: txt(end, 'xLgr'),
+        nro: txt(end, 'nro'),
+        xCpl: txt(end, 'xCpl'),
+        xBairro: txt(end, 'xBairro'),
+        cMun: txt(endNac, 'cMun'),
+        cep: txt(endNac, 'CEP'),
+        exterior: !!(end && no(end, 'endExt'))
+      },
+      valores: {
+        vServ: txt(vals, 'vServPrest/vServ'),
+        vDescIncond: txt(vals, 'vDescCondIncond/vDescIncond'),
+        vDescCond: txt(vals, 'vDescCondIncond/vDescCond'),
+        tribISSQN: txt(tribMun, 'tribISSQN'),
+        tpRetISSQN: txt(tribMun, 'tpRetISSQN'),
+        vBC: txt(infVal, 'vBC'),
+        pAliqAplic: txt(infVal, 'pAliqAplic'),
+        vISSQN: txt(infVal, 'vISSQN'),
+        vRetIRRF: txt(tribFed, 'vRetIRRF'),
+        vRetCSLL: txt(tribFed, 'vRetCSLL'),
+        vRetCP: txt(tribFed, 'vRetCP'),
+        tpRetPisCofins: txt(pc, 'tpRetPisCofins'),
+        vBCPisCofins: txt(pc, 'vBCPisCofins'),
+        vPis: txt(pc, 'vPis'),
+        vCofins: txt(pc, 'vCofins')
+      }
+    };
+  }
+
+  function extrairEvento(raiz) {
+    var ch = busca(raiz, 'chNFSe');
+    if (!ch) return null;
+    var chave = ch.texto.trim().replace(/^NFS/i, '');
+    // A descrição decide: "Cancelamento de NFS-e", "... por Substituição", "... Deferido por Análise Fiscal".
+    // "Indeferido" e "Solicitação de análise" não cancelam.
+    var xDesc = busca(raiz, 'xDesc');
+    var d = xDesc ? normaliza(xDesc.texto) : '';
+    if (d) return { chave: chave, cancela: /^CANCELAMENTO/.test(d) && !/INDEFERID/.test(d), codigo: d };
+    for (var k = 0; k < EVENTOS_CANCELAMENTO.length; k++) {
+      if (busca(raiz, EVENTOS_CANCELAMENTO[k])) return { chave: chave, cancela: true, codigo: EVENTOS_CANCELAMENTO[k] };
+    }
+    return { chave: chave, cancela: false, codigo: 'evento sem descrição' };
+  }
+
+  // Retenções da nota, lidas como a importação do próprio Domínio lê (Central 4172 e 10103).
+  function lerRetencoes(nota) {
+    var v = nota.valores, r = { iss: 0, issRetido: false, irrf: 0, crf: 0 };
+    var tp = v.tpRetISSQN;
+    if (tp === '2' || tp === '3') r.issRetido = true;
+    else if (tp && tp !== '1') return { erro: 'tipo de retenção do ISS desconhecido (tpRetISSQN ' + tp + ')' };
+    r.iss = centavos(v.vISSQN);
+    if (r.issRetido && !r.iss) return { erro: 'ISS marcado como retido, mas sem valor' };
+    r.irrf = centavos(v.vRetIRRF);
+    var tpc = v.tpRetPisCofins, vcs = centavos(v.vRetCSLL);
+    if (!tpc || tpc === '0' || tpc === '2') {
+      if (vcs) return { erro: 'valor de contribuição retida sem o tipo de retenção (tpRetPisCofins ' + (tpc || 'vazio') + ')' };
+    } else if (tpc === '3') {
+      if (!vcs) return { erro: 'nota marca PIS/COFINS/CSLL retidos, mas sem valor (vRetCSLL)' };
+      r.crf = vcs;
+    } else if (tpc === '1') {
+      // Leiaute 1.00: aceita só se o total fechar 4,65% da base (no campo da CSLL ou somado a PIS e COFINS).
+      var base1 = centavos(v.vBCPisCofins) || centavos(v.vServ);
+      var esperado1 = Math.floor((base1 * 465 * 2 + 10000) / 20000);
+      var soma1 = centavos(v.vPis) + centavos(v.vCofins) + vcs;
+      if (vcs && Math.abs(vcs - esperado1) <= 2) r.crf = vcs;
+      else if (soma1 && Math.abs(soma1 - esperado1) <= 2) r.crf = soma1;
+      else return { erro: 'retenção de PIS/COFINS no leiaute antigo (tpRetPisCofins 1) que não fecha 4,65% da base: conferir à mão' };
+    } else {
+      return { erro: 'retenção parcial de PIS/COFINS/CSLL (tpRetPisCofins ' + tpc + '): não há acumulador para isso' };
+    }
+    var partes = [];
+    if (r.issRetido) partes.push('ISS');
+    if (r.irrf) partes.push('IRRF');
+    if (r.crf) partes.push('CRF');
+    r.combo = partes.length ? partes.join('+') : 'nenhuma';
+    return r;
+  }
+
+  function cfpsDaNota(nota, cfg) {
+    var t = nota.tomador;
+    if (!t.tipo) return { erro: 'nota sem tomador' };
+    if (t.tipo === 'NIF' || t.exterior) return { erro: 'tomador do exterior: não há regra de CFPS para isso' };
+    if (!t.cMun) return { erro: 'tomador sem endereço na nota: não dá para escolher o CFPS' };
+    var uf = UF_IBGE[t.cMun.slice(0, 2)];
+    if (!uf || t.cMun.length !== 7) return { erro: 'município do tomador inválido (' + t.cMun + ')' };
+    var mp = nota.prestador.cMun;
+    if (!mp) return { erro: 'nota sem o município do prestador' };
+    var c = t.cMun === mp ? cfg.cfps.mesmoMunicipio : (t.cMun.slice(0, 2) === mp.slice(0, 2) ? cfg.cfps.outroMunicipio : cfg.cfps.outraUF);
+    return { cfps: String(c || '').trim(), uf: uf };
+  }
+
+  // ---------------------------------------------------------------- descrição
+  // Valor em reais na descrição: "300,00", "$1.200,00", "R$ 1.200,50". Percentual ("5,00%") não conta.
+  var RE_VALOR = /(?:R\s*\$|\$)?\s*(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d)(?!\s*%)/g;
+
+  function escapaRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  // Classes do pedaço. Ganha a primeira classe (na ordem da configuração) com palavra no início de alguma palavra
+  // do texto. Mas, se as palavras das classes seguintes aparecem mais vezes do que as dela, o pedaço cita dois
+  // serviços sem separação ("EXAMES CLINICOS EXAMES DE AUXILIO DIAGNOSTICOS"): devolve as duas, e a nota vai para
+  // exceção, em vez de entrar inteira numa classe só. "EXAMES DE AUXILIO DIAGNOSTICO" tem um EXAME e um AUXILIO: é 8%.
+  function classesDoPedaco(pedaco, cfg) {
+    var n = normaliza(pedaco);
+    if (!n) return [];
+    var achadas = [];
+    cfg.classes.forEach(function (cl) {
+      var posicoes = {};
+      cl.palavras.forEach(function (p) {
+        p = normaliza(p);
+        if (!p) return;
+        var re = new RegExp('(^| )' + escapaRe(p), 'g'), m;
+        while ((m = re.exec(n))) posicoes[m.index + m[1].length] = true;
+      });
+      var vezes = Object.keys(posicoes).length;
+      if (vezes) achadas.push({ id: cl.id, vezes: vezes });
+    });
+    if (!achadas.length) return [];
+    var outras = 0;
+    for (var i = 1; i < achadas.length; i++) outras += achadas[i].vezes;
+    return outras > achadas[0].vezes ? achadas.map(function (a) { return a.id; }) : [achadas[0].id];
+  }
+
+  // Classes citadas num trecho, separando por " e ", vírgula, ponto e vírgula, barra, "+" e " - ".
+  function classesDoTrecho(trecho, cfg) {
+    var achadas = [];
+    String(trecho || '').split(/\s+e\s+|[,;\/+\n\r]|\s-\s/i).forEach(function (p) {
+      classesDoPedaco(p, cfg).forEach(function (c) { if (achadas.indexOf(c) < 0) achadas.push(c); });
+    });
+    return achadas;
+  }
+
+  function lerDescricao(desc, cfg) {
+    desc = String(desc || '');
+    var valores = [], m;
+    RE_VALOR.lastIndex = 0;
+    while ((m = RE_VALOR.exec(desc))) {
+      valores.push({ ini: m.index, fim: m.index + m[0].length, centavos: parseInt(m[1].replace(/\./g, ''), 10) * 100 + parseInt(m[2], 10) });
+    }
+    if (!valores.length) {
+      var cls = classesDoTrecho(desc, cfg);
+      if (cls.length === 1) return { modo: 'sem-valores', itens: [{ rotulo: desc.trim(), classe: cls[0], centavos: null }] };
+      if (cls.length > 1) return { erro: 'a descrição cita mais de um tipo de serviço sem o valor de cada um' };
+      return { erro: 'a descrição não traz valor nem palavra conhecida ("' + resumo(desc) + '")' };
+    }
+
+    // Rótulos antes de cada valor. Um último valor chamado "TOTAL" que soma os demais é ignorado.
+    var rotAntes = valores.map(function (v, k) { return desc.slice(k ? valores[k - 1].fim : 0, v.ini); });
+    var usar = valores.map(function () { return true; });
+    var ult = valores.length - 1;
+    if (ult > 0 && /(^| )TOTAL( |$)/.test(normaliza(rotAntes[ult]))) {
+      var somaOutros = 0;
+      for (var k = 0; k < ult; k++) somaOutros += valores[k].centavos;
+      if (somaOutros === valores[ult].centavos) usar[ult] = false;
+    }
+
+    function tenta(rotulos) {
+      var itens = [];
+      for (var k = 0; k < valores.length; k++) {
+        if (!usar[k]) continue;
+        var cls = classesDoTrecho(rotulos[k], cfg);
+        if (cls.length !== 1) return { falhou: k, rotulo: rotulos[k], ambiguo: cls.length > 1 };
+        itens.push({ rotulo: resumo(rotulos[k]), classe: cls[0], centavos: valores[k].centavos });
+      }
+      return { itens: itens };
+    }
+
+    var antes = tenta(rotAntes);
+    if (antes.itens) {
+      // Texto depois do último valor que cita outro tipo de serviço, sem valor ("EXAME CLINICO 300,00 EXAMES DE
+      // AUXILIO DIAGNOSTICO"): se a soma não fechar, esse tipo fica com a diferença (a análise decide e avisa).
+      var cauda = desc.slice(valores[ult].fim);
+      var clsCauda = classesDoTrecho(cauda, cfg);
+      var resto = null;
+      if (clsCauda.length === 1 && !antes.itens.some(function (it) { return it.classe === clsCauda[0]; })) {
+        resto = { rotulo: resumo(cauda), classe: clsCauda[0] };
+      }
+      return { modo: 'rotulo-antes', itens: antes.itens, resto: resto };
+    }
+    var depois = tenta(valores.map(function (v, k) { return desc.slice(v.fim, k + 1 < valores.length ? valores[k + 1].ini : desc.length); }));
+    if (depois.itens) return { modo: 'rotulo-depois', itens: depois.itens };
+    var vf = valores[antes.falhou];
+    return { erro: (antes.ambiguo ? 'um valor só para mais de um tipo de serviço' : 'trecho sem palavra conhecida') + ': "' + resumo(antes.rotulo) + ' ' + dinheiroBR(vf.centavos) + '"' };
+  }
+
+  // ---------------------------------------------------------------- análise da nota
+  function nomeClasse(id, cfg) {
+    for (var i = 0; i < cfg.classes.length; i++) if (cfg.classes[i].id === id) return cfg.classes[i].nome;
+    return id;
+  }
+
+  function textoCombo(c) { return c === 'nenhuma' ? 'nenhuma retenção' : 'retenção de ' + c.replace(/\+/g, ', '); }
+
+  function analisar(nota, cfg) {
+    function falha(msg) { return { ok: false, motivo: msg }; }
+    try {
+      if (['100', '101', '102', '103'].indexOf(nota.cStat) < 0) return falha('situação da NFS-e "' + (nota.cStat || 'sem código') + '" (o esperado é 100, nota gerada)');
+      var v = nota.valores;
+      var vServ = centavos(v.vServ);
+      if (vServ <= 0) return falha('valor do serviço zerado');
+      if (centavos(v.vDescIncond) || centavos(v.vDescCond)) return falha('nota com desconto: este arquivo ainda não trata desconto');
+      if (v.tribISSQN && v.tribISSQN !== '1') return falha('ISS não tributável na nota (tribISSQN ' + v.tribISSQN + ')');
+      var vBC = centavos(v.vBC);
+      if (vBC && vBC !== vServ) return falha('base do ISS (' + dinheiroBR(vBC) + ') diferente do valor do serviço (' + dinheiroBR(vServ) + '): dedução ou redução');
+      if (centavos(v.vRetCP)) return falha('INSS retido na nota: não há acumulador configurado para isso');
+      var ret = lerRetencoes(nota);
+      if (ret.erro) return falha(ret.erro);
+      var cf = cfpsDaNota(nota, cfg);
+      if (cf.erro) return falha(cf.erro);
+      if (!/^\d+$/.test(cf.cfps)) return falha('CFPS não configurado para a localização do tomador');
+      var d = lerDescricao(nota.descricao, cfg);
+      if (d.erro) return falha(d.erro);
+
+      var grupos = [], avisoDiferenca = '';
+      if (d.modo === 'sem-valores') {
+        grupos.push({ classe: d.itens[0].classe, centavos: vServ, rotulos: [resumo(d.itens[0].rotulo)] });
+      } else {
+        var soma = 0, itens = d.itens.slice();
+        itens.forEach(function (it) { soma += it.centavos; });
+        // O último tipo citado sem valor fica com a diferença para o total, como a analista lança
+        // (12 de 12 notas assim no histórico da empresa, conferido em 04/12/2026).
+        if (soma < vServ && d.resto) {
+          itens.push({ rotulo: d.resto.rotulo, classe: d.resto.classe, centavos: vServ - soma });
+          avisoDiferenca = 'o valor de "' + nomeClasse(d.resto.classe, cfg) + '" não está na descrição: entrou pela diferença para o total (' + dinheiroBR(vServ - soma) + ')';
+          soma = vServ;
+        }
+        if (soma !== vServ) return falha('a soma dos valores da descrição (' + dinheiroBR(soma) + ') não bate com o valor do serviço (' + dinheiroBR(vServ) + ')');
+        itens.forEach(function (it) {
+          var g = null;
+          for (var i = 0; i < grupos.length; i++) if (grupos[i].classe === it.classe) g = grupos[i];
+          if (!g) { g = { classe: it.classe, centavos: 0, rotulos: [] }; grupos.push(g); }
+          g.centavos += it.centavos;
+          g.rotulos.push(it.rotulo);
+        });
+        grupos = grupos.filter(function (g) { return g.centavos > 0; });
+      }
+
+      var pesos = grupos.map(function (g) { return g.centavos; });
+      var rIss = ratear(ret.iss, pesos), rIrrf = ratear(ret.irrf, pesos), rCrf = ratear(ret.crf, pesos);
+      var segmentos = [];
+      for (var k = 0; k < grupos.length; k++) {
+        var tab = cfg.acumuladores[grupos[k].classe] || {};
+        var ac = String(tab[ret.combo] || '').trim();
+        if (!/^\d+$/.test(ac)) return falha('sem acumulador para "' + nomeClasse(grupos[k].classe, cfg) + '" com ' + textoCombo(ret.combo));
+        segmentos.push({
+          segmento: grupos.length > 1 ? String(k + 1) : '',
+          classe: grupos[k].classe,
+          rotulos: grupos[k].rotulos,
+          centavos: grupos[k].centavos,
+          acumulador: ac,
+          iss: rIss[k], irrf: rIrrf[k], crf: rCrf[k]
+        });
+      }
+
+      var avisos = avisoDiferenca ? [avisoDiferenca] : [];
+      if (nota.dCompet && nota.dhEmi && nota.dCompet.slice(0, 7) !== nota.dhEmi.slice(0, 7)) {
+        avisos.push('competência ' + mesAno(nota.dCompet) + ' diferente do mês da emissão (' + mesAno(nota.dhEmi) + '); o arquivo usa a data de emissão, como a importação do Domínio');
+      }
+      var baseCrf = centavos(v.vBCPisCofins) || vServ;
+      if (ret.crf) {
+        var esperado = Math.floor((baseCrf * 465 * 2 + 10000) / 20000);
+        if (Math.abs(esperado - ret.crf) > 1) avisos.push('CRF de ' + dinheiroBR(ret.crf) + ' não é 4,65% da base (seria ' + dinheiroBR(esperado) + '): conferir');
+      }
+      return {
+        ok: true, segmentos: segmentos, cfps: cf.cfps, uf: cf.uf, ret: ret, vServ: vServ, avisos: avisos,
+        aliqIss: v.pAliqAplic ? dinheiro(centavos(v.pAliqAplic)) : percentual(ret.iss, vServ),
+        aliqIrrf: percentual(ret.irrf, vServ),
+        aliqCrf: percentual(ret.crf, baseCrf)
+      };
+    } catch (e) {
+      return falha('erro ao ler a nota: ' + e.message);
+    }
+  }
+
+  // ---------------------------------------------------------------- registros do TXT (Central 672)
+  function registro0000(doc) { return ['0000', doc]; }
+
+  // Cadastro do cliente como a importação nativa monta (Central 10103).
+  function registro0010(nota) {
+    var t = nota.tomador, fone = String(t.fone || '').replace(/\D/g, '');
+    return ['0010', t.doc, corta(t.nome, 150), corta(t.nome, 40), t.xLgr, String(t.nro || '').replace(/\D/g, '').slice(0, 6), t.xCpl, t.xBairro,
+      t.cMun, nota.analise.uf, '', t.cep, '', t.im, '',
+      fone.length >= 10 ? fone.slice(0, 2) : '', fone.length >= 10 ? fone.slice(-8) : '', '',
+      data(nota.dhEmi), '', '', 'N', '7', 'N', 'N', '0,00', '', 'N', '', '', t.tipo === 'CAEPF' ? '1' : '', ''];
+  }
+
+  function registro3000(nota, s, cfg) {
+    var a = nota.analise, d = data(nota.dhEmi);
+    return ['3000', cfg.especie, nota.tomador.doc, a.uf, s.acumulador, cfg.serie, nota.numero, s.segmento, '', d, d,
+      dinheiro(s.centavos), '', '',
+      cfg.fatoGeradorCRF, cfg.fatoGeradorIRRF, '', '',
+      cfg.incluirMunicipio ? nota.cLocPrestacao : '', '0', a.cfps, '', '', nota.tomador.im,
+      cfg.incluirChave ? nota.chave : '', '', '', '', dinheiro(s.centavos), '', '', ''];
+  }
+
+  function registros3020(nota, s, cfg) {
+    var a = nota.analise, out = [], vc = dinheiro(s.centavos);
+    function imposto(cod, aliq, valor) {
+      cod = String(cod || '').trim();
+      if (!cod || !valor) return;
+      out.push(['3020', cod, '', dinheiro(s.centavos), aliq, dinheiro(valor), '0,00', '0,00', vc, '', '']);
+    }
+    imposto(a.ret.issRetido ? cfg.impostos.issRetido : cfg.impostos.iss, a.aliqIss, s.iss);
+    imposto(cfg.impostos.irrf, a.aliqIrrf, s.irrf);
+    imposto(cfg.impostos.crf, a.aliqCrf, s.crf);
+    return out;
+  }
+
+  function gerarTxt(empresa, cfg) {
+    var L = [linha(registro0000(empresa.doc))];
+    if (cfg.incluirClientes) empresa.clientes.forEach(function (n) { L.push(linha(registro0010(n))); });
+    empresa.notas.forEach(function (n) {
+      n.analise.segmentos.forEach(function (s) {
+        L.push(linha(registro3000(n, s, cfg)));
+        registros3020(n, s, cfg).forEach(function (r) { L.push(linha(r)); });
+      });
+    });
+    return L.join('\r\n') + '\r\n';
+  }
+
+  // ---------------------------------------------------------------- lote
+  function processarLote(arquivos, cfgEntrada) {
+    var cfg = mesclar(PADRAO, cfgEntrada || {});
+    var r = { versao: VERSAO, arquivos: arquivos.length, notasLidas: 0, ignorados: [], eventos: [], avisos: [], excecoes: [], empresas: [] };
+    var notas = [], porChave = {};
+
+    arquivos.forEach(function (a) {
+      var arv;
+      try { arv = lerXml(a.texto); } catch (e) { r.ignorados.push({ arquivo: a.nome, motivo: 'XML ilegível (' + e.message + ')' }); return; }
+      var raiz = arv.filhos[0];
+      if (!raiz) { r.ignorados.push({ arquivo: a.nome, motivo: 'arquivo vazio' }); return; }
+      // Um arquivo pode trazer uma NFS-e ou um lote delas.
+      var nfses = raiz.nome === 'NFSe' ? [raiz] : todas(raiz, 'NFSe', []);
+      if (nfses.length) {
+        nfses.forEach(function (el, k) {
+          var nome = nfses.length > 1 ? a.nome + ' (nota ' + (k + 1) + ' de ' + nfses.length + ')' : a.nome;
+          var nota;
+          try { nota = extrairNota(el, nome); } catch (e) { r.ignorados.push({ arquivo: nome, motivo: e.message }); return; }
+          if (!nota.chave) { r.ignorados.push({ arquivo: nome, motivo: 'NFS-e sem chave de acesso' }); return; }
+          if (porChave[nota.chave]) { r.avisos.push('O arquivo ' + nome + ' repete a nota ' + nota.numero + ' de ' + porChave[nota.chave].arquivo + '; entrou uma vez só.'); return; }
+          porChave[nota.chave] = nota;
+          notas.push(nota);
+        });
+        return;
+      }
+      var ev = extrairEvento(raiz);
+      if (ev) { ev.arquivo = a.nome; r.eventos.push(ev); return; }
+      r.ignorados.push({ arquivo: a.nome, motivo: 'não é NFS-e do padrão nacional (começa com <' + raiz.nome + '>)' });
+    });
+    r.notasLidas = notas.length;
+
+    var canceladas = {}, substituidas = {};
+    r.eventos.forEach(function (ev) {
+      if (ev.cancela) canceladas[ev.chave] = ev;
+      else r.avisos.push('Evento sem efeito no arquivo (' + ev.codigo + ') em ' + ev.arquivo + '.');
+    });
+    notas.forEach(function (n) { if (n.chSubstda) substituidas[n.chSubstda] = n; });
+    Object.keys(canceladas).forEach(function (ch) {
+      if (!porChave[ch]) r.avisos.push('Cancelamento da chave ' + ch + ' (' + canceladas[ch].arquivo + ') sem a nota no lote: se ela já foi importada, cancele no Domínio.');
+    });
+
+    var empresas = {}, ordem = [];
+    function excecao(n, motivo, tipo) {
+      r.excecoes.push({ arquivo: n.arquivo, numero: n.numero, emissao: data(n.dhEmi), tomador: n.tomador.doc, tomadorNome: n.tomador.nome,
+        valor: (function () { try { return centavos(n.valores.vServ); } catch (e) { return 0; } })(), descricao: n.descricao, motivo: motivo, tipo: tipo || 'erro' });
+    }
+
+    notas.forEach(function (n) {
+      if (canceladas[n.chave]) { excecao(n, 'cancelada (evento de cancelamento no lote): fica fora do arquivo', 'cancelada'); return; }
+      if (substituidas[n.chave]) { excecao(n, 'substituída pela nota ' + substituidas[n.chave].numero + ': fica fora do arquivo', 'cancelada'); return; }
+      if (!n.prestador.doc) { excecao(n, 'nota sem CNPJ do prestador'); return; }
+      var a = analisar(n, cfg);
+      if (!a.ok) { excecao(n, a.motivo); return; }
+      if (n.chSubstda && !porChave[n.chSubstda]) a.avisos.push('substitui a nota de chave ' + n.chSubstda + ', que não está no lote: confira se ela está cancelada no Domínio');
+      n.analise = a;
+      if (!empresas[n.prestador.doc]) {
+        empresas[n.prestador.doc] = { doc: n.prestador.doc, nome: n.prestador.nome, notas: [], clientes: [], vistos: {} };
+        ordem.push(n.prestador.doc);
+      }
+      var e = empresas[n.prestador.doc];
+      e.notas.push(n);
+      if (!e.vistos[n.tomador.doc]) { e.vistos[n.tomador.doc] = true; e.clientes.push(n); }
+    });
+
+    ordem.forEach(function (doc) {
+      var e = empresas[doc];
+      e.notas.sort(function (x, y) { return (parseInt(x.numero, 10) || 0) - (parseInt(y.numero, 10) || 0); });
+      var tot = { notas: e.notas.length, segmentos: 0, valorNotas: 0, valorSegmentos: 0, retXml: { iss: 0, irrf: 0, crf: 0 }, retSeg: { iss: 0, irrf: 0, crf: 0 } };
+      var porAc = {}, datas = [];
+      e.notas.forEach(function (n) {
+        var a = n.analise;
+        tot.valorNotas += a.vServ;
+        tot.retXml.iss += a.ret.iss; tot.retXml.irrf += a.ret.irrf; tot.retXml.crf += a.ret.crf;
+        datas.push(n.dhEmi.slice(0, 10));
+        a.segmentos.forEach(function (s) {
+          tot.segmentos++;
+          tot.valorSegmentos += s.centavos;
+          tot.retSeg.iss += s.iss; tot.retSeg.irrf += s.irrf; tot.retSeg.crf += s.crf;
+          var g = porAc[s.acumulador] || (porAc[s.acumulador] = { acumulador: s.acumulador, classe: s.classe, nomeClasse: nomeClasse(s.classe, cfg), combo: a.ret.combo, segmentos: 0, centavos: 0, iss: 0, irrf: 0, crf: 0, issRetido: a.ret.issRetido });
+          g.segmentos++; g.centavos += s.centavos; g.iss += s.iss; g.irrf += s.irrf; g.crf += s.crf;
+        });
+      });
+      datas.sort();
+      tot.confere = tot.valorNotas === tot.valorSegmentos && tot.retXml.iss === tot.retSeg.iss && tot.retXml.irrf === tot.retSeg.irrf && tot.retXml.crf === tot.retSeg.crf;
+      r.empresas.push({
+        doc: e.doc, nome: e.nome, notas: e.notas, clientes: e.clientes, totais: tot,
+        porAcumulador: Object.keys(porAc).sort().map(function (k) { return porAc[k]; }),
+        periodo: { de: datas[0], ate: datas[datas.length - 1] },
+        txt: gerarTxt(e, cfg)
+      });
+    });
+    return r;
+  }
+
+  // Planilha de conferência (abre no Excel: ponto e vírgula e vírgula decimal).
+  function gerarCsv(r, cfg) {
+    cfg = mesclar(PADRAO, cfg || {});
+    function c(v) { v = String(v == null ? '' : v); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var L = [['Situação', 'Motivo ou aviso', 'Arquivo', 'Número', 'Emissão', 'Competência', 'CNPJ/CPF do tomador', 'Tomador', 'CFPS',
+      'Valor da nota', 'Segmento', 'Tipo de serviço', 'Valor do segmento', 'Acumulador', 'ISS retido', 'ISS próprio', 'IRRF', 'CRF', 'Descrição'].join(';')];
+    r.empresas.forEach(function (e) {
+      e.notas.forEach(function (n) {
+        var a = n.analise;
+        a.segmentos.forEach(function (s) {
+          L.push([a.avisos.length ? 'no arquivo, com aviso' : 'no arquivo', a.avisos.join(' | '), n.arquivo, n.numero, data(n.dhEmi), data(n.dCompet), n.tomador.doc, n.tomador.nome, a.cfps,
+            dinheiro(a.vServ), s.segmento || '-', nomeClasse(s.classe, cfg), dinheiro(s.centavos), s.acumulador,
+            a.ret.issRetido ? dinheiro(s.iss) : '0,00', a.ret.issRetido ? '0,00' : dinheiro(s.iss), dinheiro(s.irrf), dinheiro(s.crf), n.descricao].map(c).join(';'));
+        });
+      });
+    });
+    r.excecoes.forEach(function (x) {
+      L.push([x.tipo === 'cancelada' ? 'fora do arquivo (cancelada)' : 'fora do arquivo (exceção)', x.motivo, x.arquivo, x.numero, x.emissao, '', x.tomador, x.tomadorNome, '',
+        dinheiro(x.valor), '', '', '', '', '', '', '', '', x.descricao].map(c).join(';'));
+    });
+    return '﻿' + L.join('\r\n') + '\r\n';
+  }
+
+  return {
+    VERSAO: VERSAO, PADRAO: PADRAO, COMBOS: COMBOS,
+    copia: copia, mesclar: mesclar, centavos: centavos, dinheiro: dinheiro, dinheiroBR: dinheiroBR, data: data,
+    normaliza: normaliza, ratear: ratear, lerXml: lerXml, no: no, txt: txt,
+    extrairNota: extrairNota, lerRetencoes: lerRetencoes, lerDescricao: lerDescricao, analisar: analisar,
+    nomeClasse: nomeClasse, textoCombo: textoCombo, processarLote: processarLote, gerarCsv: gerarCsv
+  };
+})();
+// </nucleo>
+</script>
+
+<script>
+// Tela: escolha dos arquivos, conferência, download e configuração.
+(function () {
+  'use strict';
+  var N = NUCLEO;
+  var CHAVE_CFG = 'nfse-dominio-config-v2';   // v2 (04/12): padrões conferidos no histórico; a v1 não é lida
+  var ROTULO_COMBO = { 'nenhuma': 'Sem retenção', 'ISS': 'Só ISS retido', 'IRRF': 'Só IRRF', 'CRF': 'Só CRF', 'ISS+IRRF': 'ISS + IRRF', 'ISS+CRF': 'ISS + CRF', 'IRRF+CRF': 'IRRF + CRF', 'ISS+IRRF+CRF': 'ISS + IRRF + CRF' };
+  var cfg = carregarCfg();
+  var arquivos = [];
+  var outrosArquivos = 0;
+  var res = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function carregarCfg() {
+    try { var s = localStorage.getItem(CHAVE_CFG); if (s) return N.mesclar(N.PADRAO, JSON.parse(s)); } catch (e) { /* sem armazenamento */ }
+    return N.copia(N.PADRAO);
+  }
+  function salvarCfg() { try { localStorage.setItem(CHAVE_CFG, JSON.stringify(cfg)); } catch (e) { /* sem armazenamento */ } }
+
+  $('versao').textContent = 'Versão ' + N.VERSAO + '.';
+
+  // ---------- arquivos
+  $('btArquivos').onclick = function () { $('inArquivos').click(); };
+  $('btPasta').onclick = function () { $('inPasta').click(); };
+  $('inArquivos').onchange = function (e) { receber(e.target.files); e.target.value = ''; };
+  $('inPasta').onchange = function (e) { receber(e.target.files); e.target.value = ''; };
+  var zona = $('zona');
+  ['dragenter', 'dragover'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('ativa'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.remove('ativa'); }); });
+  zona.addEventListener('drop', function (e) { receber(e.dataTransfer.files); });
+
+  function receber(lista) {
+    var xmls = Array.prototype.filter.call(lista, function (f) { return /\.xml$/i.test(f.name); });
+    outrosArquivos = lista.length - xmls.length;
+    Promise.all(xmls.map(function (f) {
+      return f.text().then(function (t) { return { nome: f.webkitRelativePath || f.name, texto: t }; });
+    })).then(function (lidos) {
+      arquivos = lidos;
+      processar();
+    });
+  }
+
+  function processar() {
+    res = N.processarLote(arquivos, cfg);
+    desenharResultado();
+  }
+
+  // ---------- download
+  function baixar(nome, conteudo, tipo) {
+    var url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+    var a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+  function periodoTexto(p) {
+    if (!p || !p.de) return 'sem-data';
+    var de = p.de.slice(0, 7), ate = p.ate.slice(0, 7);
+    return de === ate ? de : de + '_a_' + ate;
+  }
+
+  // ---------- resultado
+  function desenharResultado() {
+    $('secResultado').classList.remove('oculto');
+    var h = [];
+    var noArquivo = 0, segs = 0;
+    res.empresas.forEach(function (e) { noArquivo += e.totais.notas; segs += e.totais.segmentos; });
+    var validas = res.notasLidas - res.excecoes.filter(function (x) { return x.tipo === 'cancelada'; }).length;
+    var pct = validas ? Math.round(noArquivo * 100 / validas) : 0;
+    h.push('<div class="cards">' +
+      '<div class="card"><b>' + res.arquivos + '</b>arquivos XML lidos</div>' +
+      '<div class="card"><b>' + noArquivo + '</b>notas no arquivo (' + pct + '% das válidas)</div>' +
+      '<div class="card"><b>' + segs + '</b>lançamentos (segmentos)</div>' +
+      '<div class="card' + (res.excecoes.length ? ' erro' : '') + '"><b>' + res.excecoes.length + '</b>notas fora do arquivo</div>' +
+      '<div class="card"><b>' + res.ignorados.length + '</b>arquivos ignorados</div></div>');
+    if (outrosArquivos) h.push('<p class="muted">' + outrosArquivos + ' arquivo(s) que não terminam em .xml foram deixados de lado.</p>');
+
+    res.empresas.forEach(function (e, ix) {
+      var t = e.totais;
+      h.push('<h3>Empresa ' + esc(formataDoc(e.doc)) + ' · ' + esc(e.nome) + '</h3>');
+      h.push('<div class="' + (t.confere ? 'confere' : 'naoconfere') + '">' +
+        (t.confere ? '<b>Confere.</b> ' : '<b>Não confere: não importe e avise quem mantém a página.</b> ') +
+        'Valor das notas ' + N.dinheiroBR(t.valorNotas) + ' = soma dos segmentos ' + N.dinheiroBR(t.valorSegmentos) +
+        '. Retenções do XML × arquivo: ISS ' + N.dinheiroBR(t.retXml.iss) + ' × ' + N.dinheiroBR(t.retSeg.iss) +
+        ', IRRF ' + N.dinheiroBR(t.retXml.irrf) + ' × ' + N.dinheiroBR(t.retSeg.irrf) +
+        ', CRF ' + N.dinheiroBR(t.retXml.crf) + ' × ' + N.dinheiroBR(t.retSeg.crf) + '.</div>');
+      h.push('<p><button type="button" data-txt="' + ix + '"' + (t.confere ? '' : ' disabled') + '>Baixar o TXT para o Domínio</button>' +
+        '<button type="button" class="sec" data-csv="1">Baixar a conferência (Excel)</button></p>');
+
+      h.push('<table><thead><tr><th>Acumulador</th><th>Tipo de serviço</th><th>Retenção</th><th class="n">Lançamentos</th><th class="n">Valor</th><th class="n">ISS</th><th class="n">IRRF</th><th class="n">CRF</th></tr></thead><tbody>');
+      e.porAcumulador.forEach(function (g) {
+        h.push('<tr><td><b>' + esc(g.acumulador) + '</b></td><td>' + esc(g.nomeClasse) + '</td><td>' + esc(ROTULO_COMBO[g.combo] || g.combo) + '</td><td class="n">' + g.segmentos +
+          '</td><td class="n">' + N.dinheiroBR(g.centavos) + '</td><td class="n">' + N.dinheiroBR(g.iss) + (g.issRetido ? ' ret.' : '') + '</td><td class="n">' + N.dinheiroBR(g.irrf) + '</td><td class="n">' + N.dinheiroBR(g.crf) + '</td></tr>');
+      });
+      h.push('</tbody></table>');
+
+      h.push('<details><summary>Ver nota a nota (' + e.notas.length + ')</summary><table><thead><tr><th>Nota</th><th>Emissão</th><th>Tomador</th><th>CFPS</th><th>Seg.</th><th>Tipo</th><th class="n">Valor</th><th>Acum.</th><th class="n">ISS</th><th class="n">IRRF</th><th class="n">CRF</th><th>Aviso</th></tr></thead><tbody>');
+      e.notas.forEach(function (n) {
+        var a = n.analise;
+        a.segmentos.forEach(function (s, k) {
+          h.push('<tr><td>' + (k ? '' : esc(n.numero)) + '</td><td>' + (k ? '' : esc(N.data(n.dhEmi))) + '</td><td>' + (k ? '' : esc(n.tomador.nome)) + '</td><td>' + (k ? '' : esc(a.cfps)) +
+            '</td><td>' + esc(s.segmento || '-') + '</td><td>' + (s.classe === '8' ? '8%' : s.classe === '32' ? '32%' : esc(s.classe)) + '</td><td class="n">' + N.dinheiroBR(s.centavos) +
+            '</td><td>' + esc(s.acumulador) + '</td><td class="n">' + N.dinheiroBR(s.iss) + '</td><td class="n">' + N.dinheiroBR(s.irrf) + '</td><td class="n">' + N.dinheiroBR(s.crf) +
+            '</td><td>' + (k ? '' : a.avisos.map(function (x) { return '<span class="tag alerta">' + esc(x) + '</span>'; }).join(' ')) + '</td></tr>');
+        });
+      });
+      h.push('</tbody></table></details>');
+    });
+
+    if (res.excecoes.length) {
+      h.push('<h3>Notas fora do arquivo (' + res.excecoes.length + '): lance à mão ou corrija a configuração</h3>');
+      h.push('<table><thead><tr><th>Nota</th><th>Emissão</th><th>Tomador</th><th class="n">Valor</th><th>Motivo</th><th>Descrição</th></tr></thead><tbody>');
+      res.excecoes.forEach(function (x) {
+        h.push('<tr><td>' + esc(x.numero) + '</td><td>' + esc(x.emissao) + '</td><td>' + esc(x.tomadorNome) + '</td><td class="n">' + N.dinheiroBR(x.valor) +
+          '</td><td><span class="tag ' + (x.tipo === 'cancelada' ? 'alerta' : 'erro') + '">' + esc(x.motivo) + '</span></td><td class="muted">' + esc(x.descricao) + '</td></tr>');
+      });
+      h.push('</tbody></table>');
+    }
+    if (res.avisos.length) h.push('<div class="aviso">' + res.avisos.map(esc).join('<br>') + '</div>');
+    if (res.ignorados.length) {
+      h.push('<details><summary>Arquivos ignorados (' + res.ignorados.length + ')</summary><ul>' +
+        res.ignorados.map(function (x) { return '<li>' + esc(x.arquivo) + ': ' + esc(x.motivo) + '</li>'; }).join('') + '</ul></details>');
+    }
+    if (!res.empresas.length && !res.excecoes.length) h.push('<p>Nenhuma NFS-e do padrão nacional nos arquivos escolhidos.</p>');
+
+    $('resultado').innerHTML = h.join('');
+    Array.prototype.forEach.call($('resultado').querySelectorAll('button[data-txt]'), function (b) {
+      b.onclick = function () {
+        var e = res.empresas[+b.getAttribute('data-txt')];
+        baixar('NFSe-servicos-' + e.doc + '-' + periodoTexto(e.periodo) + '.txt', e.txt, 'text/plain');
+      };
+    });
+    Array.prototype.forEach.call($('resultado').querySelectorAll('button[data-csv]'), function (b) {
+      b.onclick = function () {
+        var p = res.empresas.length ? periodoTexto(res.empresas[0].periodo) : 'lote';
+        baixar('conferencia-NFSe-' + p + '.csv', N.gerarCsv(res, cfg), 'text/csv;charset=utf-8');
+      };
+    });
+  }
+
+  function formataDoc(d) {
+    d = String(d || '');
+    if (/^\d{14}$/.test(d)) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    if (/^\d{11}$/.test(d)) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+    return d;
+  }
+
+  // ---------- configuração
+  function campo(rotulo, caminho, largura, dica) {
+    return '<label>' + esc(rotulo) + ' <input type="text" data-cfg="' + caminho + '" value="' + esc(ler(caminho)) + '" style="width:' + (largura || 70) + 'px"' + (dica ? ' title="' + esc(dica) + '"' : '') + '></label>';
+  }
+  function marca(rotulo, caminho) {
+    return '<label><input type="checkbox" data-cfg="' + caminho + '"' + (ler(caminho) ? ' checked' : '') + '> ' + esc(rotulo) + '</label>';
+  }
+  function escolha(rotulo, caminho, opcoes) {
+    return '<label>' + esc(rotulo) + ' <select data-cfg="' + caminho + '">' + opcoes.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (ler(caminho) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function ler(caminho) { return caminho.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, cfg); }
+  function gravar(caminho, valor) {
+    var p = caminho.split('.'), o = cfg;
+    for (var k = 0; k < p.length - 1; k++) { if (o[p[k]] == null || typeof o[p[k]] !== 'object') o[p[k]] = {}; o = o[p[k]]; }
+    o[p[p.length - 1]] = valor;
+  }
+
+  function desenharConfig() {
+    var h = [];
+    h.push('<h3>Nota no Domínio</h3>');
+    h.push(campo('Espécie', 'especie', 60) + campo('Série', 'serie', 60, 'A mesma série usada hoje nos lançamentos desta empresa. Série diferente faz a importação gravar a nota de novo.'));
+    h.push(marca('Gravar a chave da NFS-e', 'incluirChave') + marca('Gravar o município da prestação', 'incluirMunicipio') + marca('Incluir o cadastro dos clientes novos', 'incluirClientes'));
+    h.push('<h3>Códigos dos impostos no Domínio</h3>');
+    h.push(campo('ISS (não retido)', 'impostos.iss', 50) + campo('ISS retido', 'impostos.issRetido', 50) + campo('IRRF', 'impostos.irrf', 50) + campo('CRF', 'impostos.crf', 50));
+    h.push(escolha('Fato gerador do CRF', 'fatoGeradorCRF', [['', 'como no Domínio'], ['E', 'E = emissão'], ['P', 'P = pagamento']]) +
+      escolha('Fato gerador do IRRF', 'fatoGeradorIRRF', [['', 'como no Domínio'], ['E', 'E = emissão'], ['P', 'P = pagamento']]));
+    h.push('<h3>CFPS pela localização do tomador</h3>');
+    h.push(campo('Mesmo município da empresa', 'cfps.mesmoMunicipio', 60) + campo('Outro município do estado', 'cfps.outroMunicipio', 60) + campo('Outro estado', 'cfps.outraUF', 60));
+    h.push('<h3>Palavras que identificam cada tipo de serviço na descrição</h3><p class="muted">Uma por linha, sem acento. Vale o começo da palavra ("EXAME" pega "EXAMES"). A primeira coluna é conferida antes da segunda.</p><div class="colunas">');
+    cfg.classes.forEach(function (cl, i) {
+      h.push('<div><b>' + esc(cl.nome) + '</b><textarea data-palavras="' + i + '">' + esc(cl.palavras.join('\n')) + '</textarea></div>');
+    });
+    h.push('</div>');
+    h.push('<h3>Acumulador por tipo de serviço e retenção</h3><p class="muted">Em branco = a nota vai para a lista de exceções.</p>');
+    h.push('<table class="grade"><thead><tr><th>Retenção na nota</th>' + cfg.classes.map(function (cl) { return '<th>' + esc(cl.nome) + '</th>'; }).join('') + '</tr></thead><tbody>');
+    N.COMBOS.forEach(function (cb) {
+      h.push('<tr><td>' + esc(ROTULO_COMBO[cb]) + '</td>' + cfg.classes.map(function (cl) {
+        var v = (cfg.acumuladores[cl.id] || {})[cb] || '';
+        return '<td><input type="text" data-acum="' + esc(cl.id) + '|' + cb + '" value="' + esc(v) + '"></td>';
+      }).join('') + '</tr>');
+    });
+    h.push('</tbody></table>');
+    h.push('<p><button type="button" class="sec" id="btPadrao">Restaurar a configuração original</button></p>');
+    $('config').innerHTML = h.join('');
+
+    Array.prototype.forEach.call($('config').querySelectorAll('[data-cfg]'), function (el) {
+      el.onchange = function () {
+        gravar(el.getAttribute('data-cfg'), el.type === 'checkbox' ? el.checked : el.value.trim());
+        mudou();
+      };
+    });
+    Array.prototype.forEach.call($('config').querySelectorAll('[data-palavras]'), function (el) {
+      el.onchange = function () {
+        cfg.classes[+el.getAttribute('data-palavras')].palavras = el.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+        mudou();
+      };
+    });
+    Array.prototype.forEach.call($('config').querySelectorAll('[data-acum]'), function (el) {
+      el.onchange = function () {
+        var p = el.getAttribute('data-acum').split('|');
+        if (!cfg.acumuladores[p[0]]) cfg.acumuladores[p[0]] = {};
+        cfg.acumuladores[p[0]][p[1]] = el.value.trim();
+        mudou();
+      };
+    });
+    $('btPadrao').onclick = function () {
+      cfg = N.copia(N.PADRAO);
+      salvarCfg(); desenharConfig();
+      if (arquivos.length) processar();
+    };
+  }
+
+  function mudou() { salvarCfg(); if (arquivos.length) processar(); }
+
+  desenharConfig();
+})();
+</script>
+</body>
+</html>
